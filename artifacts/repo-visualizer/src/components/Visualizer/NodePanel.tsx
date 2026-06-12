@@ -12,19 +12,21 @@ import { Badge } from "@/components/ui/badge";
 
 interface NodePanelProps {
   node: FileNode;
+  rootPath: string;
   onClose: () => void;
 }
 
-export default function NodePanel({ node, onClose }: NodePanelProps) {
+export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
   const isDirectory = node.nodeType === "directory";
+  const absolutePath = `${rootPath}/${node.path}`;
 
-  // Fetch file content when selected
+  // Fetch file content when selected — always use absolute path
   const { data: fileContent, isLoading: isLoadingContent, error: contentError } = useGetFileContent(
-    { path: node.path },
+    { path: absolutePath },
     { 
       query: { 
         enabled: !isDirectory && !!node.path,
-        queryKey: getGetFileContentQueryKey({ path: node.path }),
+        queryKey: getGetFileContentQueryKey({ path: absolutePath }),
         staleTime: Infinity
       } 
     }
@@ -38,7 +40,7 @@ export default function NodePanel({ node, onClose }: NodePanelProps) {
     if (!fileContent?.content) return;
     mutateFnRef.current({ 
       data: { 
-        path: node.path, 
+        path: absolutePath, 
         content: fileContent.content 
       } 
     });

@@ -22,6 +22,7 @@ interface GraphVisualizerProps {
 }
 
 export default function GraphVisualizer({ analysis }: GraphVisualizerProps) {
+  const rootPath = analysis.rootPath;
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   // Generate initial nodes and edges
@@ -74,19 +75,19 @@ export default function GraphVisualizer({ analysis }: GraphVisualizerProps) {
           fitView
           className="bg-background"
         >
-          <Background color="hsl(var(--muted))" gap={16} />
+          <Background color="#1e293b" gap={16} />
           <Controls className="bg-card border-border fill-foreground" />
           <MiniMap 
             nodeColor={(node) => {
               const ext = (node.data as FileNode).extension;
-              if ((node.data as FileNode).nodeType === 'directory') return 'hsl(var(--muted-foreground))';
-              if (ext === '.ts' || ext === '.tsx') return 'hsl(var(--primary))';
+              if ((node.data as FileNode).nodeType === 'directory') return '#475569';
+              if (ext === '.ts' || ext === '.tsx') return '#3b82f6';
               if (ext === '.js' || ext === '.jsx') return '#f59e0b';
               if (ext === '.py') return '#10b981';
-              if (ext === '.css') return '#ec4899';
-              return 'hsl(var(--muted-foreground))';
+              if (ext === '.css' || ext === '.scss') return '#ec4899';
+              return '#64748b';
             }}
-            maskColor="hsl(var(--background) / 0.5)"
+            maskColor="rgba(2, 8, 23, 0.6)"
             className="bg-card border-border"
           />
         </ReactFlow>
@@ -94,7 +95,8 @@ export default function GraphVisualizer({ analysis }: GraphVisualizerProps) {
       
       {selectedNodeData && (
         <NodePanel 
-          node={selectedNodeData} 
+          node={selectedNodeData}
+          rootPath={rootPath}
           onClose={() => setSelectedNodeId(null)} 
         />
       )}
