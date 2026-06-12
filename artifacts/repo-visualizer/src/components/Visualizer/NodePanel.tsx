@@ -1,0 +1,171 @@
+import React, { useEffect, useRef } from "react";
+import { 
+  FileNode, 
+  useGetFileContent, 
+  useExplainFile,
+  getGetFileContentQueryKey 
+} from "@workspace/api-client-react";
+import { X, Loader2, Sparkles, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+
+interface NodePanelProps {
+  node: FileNode;
+  onClose: () => void;
+}
+
+export default function NodePanel({ node, onClose }: NodePanelProps) {
+  const isDirectory = node.nodeType === "directory";
+
+  // Fetch file content when selected
+  const { data: fileContent, isLoading: isLoadingContent, error: contentError } = useGetFileContent(
+    { path: node.path },
+    { 
+      query: { 
+        enabled: !isDirectory && !!node.path,
+        queryKey: getGetFileContentQueryKey({ path: node.path }),
+        staleTime: Infinity
+      } 
+    }
+  );
+
+  const explainMutation = useExplainFile();
+  const mutateFnRef = useRef(explainMutation.mutate);
+  mutateFnRef.current = explainMutation.mutate;
+
+  const handleExplain = () => {
+    if (!fileContent?.content) return;
+    mutateFnRef.current({ 
+      data: { 
+        path: node.path, 
+        content: fileContent.content 
+      } 
+    });
+  };
+
+  return (
+    <div className="w-96 border-l border-border bg-card flex flex-col h-full shrink-0 shadow-xl transition-all duration-300">
+      {/* Header */}
+      <div className="h-14 border-b border-border flex items-center justify-between px-4 shrink-0">
+        <div className="font-mono text-sm font-semibold truncate pr-2" title={node.path}>
+          {node.name}
+        </div>
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}>
+          <X className="w-4 h-4" />
+        </Button>
+      </div>
+
+      <ScrollArea className="flex-1 p-4">
+        <div className="space-y-6">
+          {/* Meta Info */}
+          <div className="space-y-2 font-mono text-xs">
+            <div className="grid grid-cols-3 gap-2">
+              <span className="text-muted-foreground">Type</span>
+              <span className="col-span-2 text-foreground">{node.nodeType}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <span className="text-muted-foreground">Path</span>
+              <span className="col-span-2 text-foreground break-all">{node.path}</span>
+            </div>
+            {!isDirectory && (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  <span className="text-muted-foreground">Lines</span>
+                  <span className="col-span-2 text-foreground">{node.linesOfCode}</span>
+                </div>
+                {node.language && (
+                  <div className="grid grid-cols-3 gap-2">
+                    <span className="text-muted-foreground">Language</span>
+                    <span className="col-span-2 text-foreground">{node.language}</span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Dependencies */}
+          {node.dependencies && node.dependencies.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Dependencies</h4>
+              <div className="flex flex-col space-y-1">
+                {node.dependencies.map((dep, i) => (
+                  <div key={i} className="font-mono text-[10px] bg-muted px-2 py-1 rounded border border-border truncate" title={dep}>
+                    {dep}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Explanation Section */}
+          {!isDirectory && fileContent?.content && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">AI Analysis</h4>
+                <Button 
+                  size="sm" 
+                  variant="secondary" 
+                  className="h-7 text-xs font-mono"
+                  onClick={handleExplain}
+                  disabled={explainMutation.isPending}
+                >
+                  {explainMutation.isPending ? (
+                    <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3 mr-2 text-primary" />
+                  )}
+                  Explain
+                </Button>
+              </div>
+
+              {explainMutation.data && (
+                <div className="p-3 bg-primary/5 border border-primary/20 rounded-md text-sm space-y-2">
+                  <div className="flex justify-between items-start">
+                    <div className="flex space-x-2">
+                      <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <span className="font-semibold text-primary">Explanation</span>
+                    </div>
+                    {explainMutation.data.cached && (
+                      <Badge variant="outline" className="text-[10px] h-5">Cached</Badge>
+                    )}
+                  </div>
+                  <div className="text-muted-foreground text-xs leading-relaxed whitespace-pre-wrap font-sans">
+                    {explainMutation.data.explanation}
+                  </div>
+                </div>
+              )}
+
+              {explainMutation.error && (
+                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-xs flex items-start space-x-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>Failed to generate explanation.</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Content Preview */}
+          {!isDirectory && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">File Content</h4>
+              {isLoadingContent ? (
+                <div className="h-32 bg-muted/50 rounded flex items-center justify-center border border-border">
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                </div>
+              ) : contentError ? (
+                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-xs">
+                  Failed to load content.
+                </div>
+              ) : fileContent ? (
+                <pre className="p-3 bg-[#0d1117] border border-border rounded-md overflow-x-auto text-[10px] font-mono text-gray-300 leading-tight max-h-[400px]">
+                  <code>{fileContent.content}</code>
+                </pre>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}
