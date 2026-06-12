@@ -1,0 +1,43 @@
+## 3.  Repository Structure Analysis and Visualisation System
+
+---
+
+### Overview
+
+Jumping into a massive, unfamiliar codebase can be overwhelming. Where do you start? How do different modules interact? This project is an analysis engine that parses local Git repositories to visually map out folder structures, inter-file dependencies, and code complexity metrics, making it easier to onboard, refactor, or simply understand large projects.
+
+### Expected Deliverables and Tech Stack
+
+To start working, break the project into these three actionable pieces:
+
+1. **The Backend (Python + FastAPI/Flask)**
+    - Write a script that traverses a local directory.
+    - Parse files to detect dependencies and calculate lines of code.
+    - Create a REST API endpoint that sends this map (nodes and connecting edges) to the frontend as JSON data.
+2. **The Frontend (React + React Flow)**
+    - Set up a React project and install the `reactflow` library.
+    - Fetch the JSON map from your Python backend.
+    - Render the data on an infinite, draggable canvas where users can move files around.
+3. **The AI Integration (API Middleware)**
+    - Add a feature where clicking a node triggers a backend request to an AI API (like Google Gemini or OpenAI).
+    - Pass the specific file's text to the AI with a prompt like: *"Explain what this code does in 3 simple sentences."*
+    - Display the result in a side panel on the React frontend.
+
+### Team Size
+
+2 Members
+
+### Problem Statement
+
+The system must provide an intuitive, visual way to analyze and understand complex codebases by addressing the following key challenges:
+
+- **Hidden Relationships:** Standard file explorers only show folders, not how files actually interact. The system needs to scan local directories and automatically extract dependencies (e.g., Python `import` or C/C++ `#include`) without running the code.
+- **Clunky Visualization:** Static diagrams are hard to read for large projects. The frontend must use React Flow to create an interactive, draggable canvas where users can physically move nodes, zoom in, and organize the architecture map.
+- **Slow Onboarding:** Reading unfamiliar code takes too much time. The system must integrate an AI API to instantly generate short, plain-English summaries of a file's purpose when a user clicks on it.
+- **Missing Context:** Developers need to spot bloated files quickly. The tool should instantly calculate and display basic metrics like Lines of Code (LoC) or complexity for each node.
+
+**Other Notes**
+
+- React Flow is the primary tool for the visualization, ensuring nodes are draggable and edges represent the "flow" of data or imports.
+- To manage API costs, the system should use a local cache for AI summaries so that a file is only re-analyzed if its contents change.
+- Inspiration for the UI can be taken from professional developer tools like dependency-cruiser or the "Graph View" in modern IDEs.

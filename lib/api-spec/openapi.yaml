@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Repository Structure Analysis and Visualisation API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: analysis
+    description: Repository analysis operations
+  - name: ai
+    description: AI explanation operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,102 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /analyze:
+    get:
+      operationId: analyzeRepo
+      tags: [analysis]
+      summary: Analyze a repository directory and return a dependency graph
+      parameters:
+        - name: path
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Absolute or relative path to the repository root
+      responses:
+        "200":
+          description: Analysis result with nodes and edges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResult"
+        "400":
+          description: Invalid path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Path not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /file:
+    get:
+      operationId: getFileContent
+      tags: [analysis]
+      summary: Get the content of a specific file
+      parameters:
+        - name: path
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Absolute path to the file
+      responses:
+        "200":
+          description: File content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileContent"
+        "400":
+          description: Invalid path or binary file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: File not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /explain:
+    post:
+      operationId: explainFile
+      tags: [ai]
+      summary: Get an AI-generated explanation for a file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExplainInput"
+      responses:
+        "200":
+          description: AI explanation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExplainResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: AI service error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +134,109 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    FileNode:
+      type: object
+      required: [id, path, name, extension, linesOfCode, nodeType, dependencies, depth]
+      properties:
+        id:
+          type: string
+        path:
+          type: string
+        name:
+          type: string
+        extension:
+          type: string
+        linesOfCode:
+          type: integer
+        nodeType:
+          type: string
+          enum: [file, directory]
+        dependencies:
+          type: array
+          items:
+            type: string
+        depth:
+          type: integer
+        language:
+          type: ["string", "null"]
+
+    FileEdge:
+      type: object
+      required: [id, source, target]
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+
+    RepoStats:
+      type: object
+      required: [totalFiles, totalLines, totalDirectories]
+      properties:
+        totalFiles:
+          type: integer
+        totalLines:
+          type: integer
+        totalDirectories:
+          type: integer
+        languages:
+          type: object
+          additionalProperties:
+            type: integer
+
+    AnalysisResult:
+      type: object
+      required: [nodes, edges, rootPath, stats]
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileNode"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileEdge"
+        rootPath:
+          type: string
+        stats:
+          $ref: "#/components/schemas/RepoStats"
+
+    FileContent:
+      type: object
+      required: [path, content, linesOfCode]
+      properties:
+        path:
+          type: string
+        content:
+          type: string
+        linesOfCode:
+          type: integer
+
+    ExplainInput:
+      type: object
+      required: [path, content]
+      properties:
+        path:
+          type: string
+        content:
+          type: string
+
+    ExplainResult:
+      type: object
+      required: [explanation, cached, path]
+      properties:
+        explanation:
+          type: string
+        cached:
+          type: boolean
+        path:
+          type: string
