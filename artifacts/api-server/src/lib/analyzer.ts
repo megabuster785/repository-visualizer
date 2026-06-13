@@ -4,6 +4,8 @@ import path from "path";
 const IGNORED_DIRS = new Set([
   "node_modules",
   ".git",
+  ".svn",
+  ".hg",
   "dist",
   "build",
   ".next",
@@ -15,21 +17,19 @@ const IGNORED_DIRS = new Set([
   ".venv",
   "venv",
   "env",
-  ".env",
   "target",
   "out",
   ".cache",
   ".turbo",
-  ".tsbuildinfo",
 ]);
 
 const BINARY_EXTENSIONS = new Set([
-  ".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".webp", ".bmp",
+  ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".bmp",
   ".pdf", ".zip", ".tar", ".gz", ".7z", ".rar",
   ".exe", ".dll", ".so", ".dylib",
   ".ttf", ".woff", ".woff2", ".eot",
   ".mp3", ".mp4", ".wav", ".avi", ".mov",
-  ".lock",
+  ".wasm", ".bin", ".pyc", ".class",
 ]);
 
 const LANGUAGE_MAP: Record<string, string> = {
