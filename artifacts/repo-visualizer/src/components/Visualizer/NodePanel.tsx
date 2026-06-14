@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { 
   FileNode, 
   useGetFileContent, 
@@ -18,7 +18,7 @@ interface NodePanelProps {
 
 export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
   const isDirectory = node.nodeType === "directory";
-  const absolutePath = `${rootPath}/${node.path}`;
+  const absolutePath = `${rootPath}\\${node.path}`.replace(/\//g, "\\");
 
   // Fetch file content when selected — always use absolute path
   const { data: fileContent, isLoading: isLoadingContent, error: contentError } = useGetFileContent(
@@ -35,16 +35,22 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
   const explainMutation = useExplainFile();
   const mutateFnRef = useRef(explainMutation.mutate);
   mutateFnRef.current = explainMutation.mutate;
+  const [showExplanation, setShowExplanation] = useState(false);
 
   const handleExplain = () => {
-    if (!fileContent?.content) return;
-    mutateFnRef.current({ 
-      data: { 
-        path: absolutePath, 
-        content: fileContent.content 
-      } 
-    });
-  };
+  if (!fileContent?.content) return;
+  if (showExplanation) {
+    setShowExplanation(false);
+    return;
+  }
+  setShowExplanation(true);
+  mutateFnRef.current({ 
+    data: { 
+      path: absolutePath, 
+      content: fileContent.content 
+    } 
+  });
+};
 
   return (
     <div className="w-96 border-l border-border bg-card flex flex-col h-full shrink-0 shadow-xl transition-all duration-300">
@@ -113,15 +119,19 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
                   disabled={explainMutation.isPending}
                 >
                   {explainMutation.isPending ? (
-                    <Loader2 className="w-3 h-3 mr-2 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3 h-3 mr-2 text-primary" />
-                  )}
-                  Explain
+                      <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                    ) : showExplanation ? (
+                      <X className="w-3 h-3 mr-2" />
+                    ) : (
+                      <Sparkles className="w-3 h-3 mr-2 text-primary" />
+                    )}
+                    {showExplanation ? "Hide" : "Explain"
+                  }
+                                    
                 </Button>
               </div>
 
-              {explainMutation.data && (
+              {showExplanation && explainMutation.data && (
                 <div className="p-3 bg-primary/5 border border-primary/20 rounded-md text-sm space-y-2">
                   <div className="flex justify-between items-start">
                     <div className="flex space-x-2">
