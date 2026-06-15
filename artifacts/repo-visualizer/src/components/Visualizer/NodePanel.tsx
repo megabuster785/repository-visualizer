@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { 
   FileNode, 
   useGetFileContent, 
   useExplainFile,
   getGetFileContentQueryKey 
 } from "@workspace/api-client-react";
-import { X, Loader2, Sparkles, AlertCircle } from "lucide-react";
+import { X, Loader2, Sparkles, AlertCircle, Copy, ExternalLink, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
@@ -14,13 +14,13 @@ interface NodePanelProps {
   node: FileNode;
   rootPath: string;
   onClose: () => void;
+  onNodeSelect: (nodeId: string) => void;
 }
 
-export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
+export default function NodePanel({ node, rootPath, onClose, onNodeSelect }: NodePanelProps) {
   const isDirectory = node.nodeType === "directory";
   const absolutePath = `${rootPath}\\${node.path}`.replace(/\//g, "\\");
 
-  // Fetch file content when selected — always use absolute path
   const { data: fileContent, isLoading: isLoadingContent, error: contentError } = useGetFileContent(
     { path: absolutePath },
     { 
@@ -35,22 +35,38 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
   const explainMutation = useExplainFile();
   const mutateFnRef = useRef(explainMutation.mutate);
   mutateFnRef.current = explainMutation.mutate;
+
   const [showExplanation, setShowExplanation] = useState(false);
+  const [showContent, setShowContent] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const handleExplain = () => {
-  if (!fileContent?.content) return;
-  if (showExplanation) {
-    setShowExplanation(false);
-    return;
-  }
-  setShowExplanation(true);
-  mutateFnRef.current({ 
-    data: { 
-      path: absolutePath, 
-      content: fileContent.content 
-    } 
-  });
-};
+    if (!fileContent?.content) return;
+    if (showExplanation) {
+      setShowExplanation(false);
+      return;
+    }
+    setShowExplanation(true);
+    mutateFnRef.current({ 
+      data: { 
+        path: absolutePath, 
+        content: fileContent.content 
+      } 
+    });
+  };
+
+  const handleCopyPath = () => {
+    navigator.clipboard.writeText(absolutePath);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleOpenInVSCode = () => {
+    window.open(`vscode://file/${absolutePath}`);
+  };
+
+  // Breadcrumb from path
+  const breadcrumbs = node.path.replace(/\\/g, "/").split("/").filter(Boolean);
 
   return (
     <div className="w-96 border-l border-border bg-card flex flex-col h-full shrink-0 shadow-xl transition-all duration-300">
@@ -64,8 +80,23 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
         </Button>
       </div>
 
+      {/* Breadcrumb Trail */}
+      {breadcrumbs.length > 1 && (
+        <div className="px-4 py-2 border-b border-border flex flex-wrap items-center gap-1 font-mono text-[10px] text-muted-foreground bg-muted/30">
+          {breadcrumbs.map((crumb, i) => (
+            <span key={i} className="flex items-center gap-1">
+              {i > 0 && <span className="text-muted-foreground/50">/</span>}
+              <span className={i === breadcrumbs.length - 1 ? "text-foreground font-semibold" : ""}>
+                {crumb}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-6">
+
           {/* Meta Info */}
           <div className="space-y-2 font-mono text-xs">
             <div className="grid grid-cols-3 gap-2">
@@ -90,6 +121,20 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
                 )}
               </>
             )}
+
+            {/* Copy Path & Open in VS Code */}
+            <div className="flex gap-2 pt-2">
+              <Button size="sm" variant="outline" className="h-7 text-xs font-mono flex-1" onClick={handleCopyPath}>
+                {copied ? <Check className="w-3 h-3 mr-2 text-green-500" /> : <Copy className="w-3 h-3 mr-2" />}
+                {copied ? "Copied!" : "Copy Path"}
+              </Button>
+              {!isDirectory && (
+                <Button size="sm" variant="outline" className="h-7 text-xs font-mono flex-1" onClick={handleOpenInVSCode}>
+                  <ExternalLink className="w-3 h-3 mr-2" />
+                  Open in VS Code
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Dependencies */}
@@ -98,7 +143,12 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
               <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Dependencies</h4>
               <div className="flex flex-col space-y-1">
                 {node.dependencies.map((dep, i) => (
-                  <div key={i} className="font-mono text-[10px] bg-muted px-2 py-1 rounded border border-border truncate" title={dep}>
+                  <div
+                    key={i}
+                    onClick={() => onNodeSelect(dep.replace(/[^a-zA-Z0-9_-]/g, "_"))}
+                    className="font-mono text-[10px] bg-muted px-2 py-1 rounded border border-border truncate cursor-pointer hover:bg-primary/10 hover:border-primary/30 transition-colors"
+                    title={dep}
+                  >
                     {dep}
                   </div>
                 ))}
@@ -119,15 +169,13 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
                   disabled={explainMutation.isPending}
                 >
                   {explainMutation.isPending ? (
-                      <Loader2 className="w-3 h-3 mr-2 animate-spin" />
-                    ) : showExplanation ? (
-                      <X className="w-3 h-3 mr-2" />
-                    ) : (
-                      <Sparkles className="w-3 h-3 mr-2 text-primary" />
-                    )}
-                    {showExplanation ? "Hide" : "Explain"
-                  }
-                                    
+                    <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                  ) : showExplanation ? (
+                    <X className="w-3 h-3 mr-2" />
+                  ) : (
+                    <Sparkles className="w-3 h-3 mr-2 text-primary" />
+                  )}
+                  {showExplanation ? "Hide" : "Explain"}
                 </Button>
               </div>
 
@@ -160,22 +208,38 @@ export default function NodePanel({ node, rootPath, onClose }: NodePanelProps) {
           {/* Content Preview */}
           {!isDirectory && (
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">File Content</h4>
-              {isLoadingContent ? (
-                <div className="h-32 bg-muted/50 rounded flex items-center justify-center border border-border">
-                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-                </div>
-              ) : contentError ? (
-                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-xs">
-                  Failed to load content.
-                </div>
-              ) : fileContent ? (
-                <pre className="p-3 bg-[#0d1117] border border-border rounded-md overflow-x-auto text-[10px] font-mono text-gray-300 leading-tight max-h-[400px]">
-                  <code>{fileContent.content}</code>
-                </pre>
-              ) : null}
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">File Content</h4>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-7 text-xs font-mono"
+                  onClick={() => setShowContent(!showContent)}
+                >
+                  {showContent ? <X className="w-3 h-3 mr-2" /> : <span className="mr-2">{"<>"}</span>}
+                  {showContent ? "Hide" : "View"}
+                </Button>
+              </div>
+              {showContent && (
+                <>
+                  {isLoadingContent ? (
+                    <div className="h-32 bg-muted/50 rounded flex items-center justify-center border border-border">
+                      <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : contentError ? (
+                    <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-xs">
+                      Failed to load content.
+                    </div>
+                  ) : fileContent ? (
+                    <pre className="p-3 bg-[#0d1117] border border-border rounded-md overflow-x-auto text-[10px] font-mono text-gray-300 leading-tight max-h-[400px]">
+                      <code>{fileContent.content}</code>
+                    </pre>
+                  ) : null}
+                </>
+              )}
             </div>
           )}
+
         </div>
       </ScrollArea>
     </div>

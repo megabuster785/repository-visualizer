@@ -120,7 +120,8 @@ function extractDependencies(content: string, ext: string, fileDir: string, root
         const dep = match[1];
         if (dep.startsWith(".")) {
           const resolved = path.resolve(fileDir, dep);
-          const relative = path.relative(rootPath, resolved);
+          // FIX 1: normalize to forward slashes
+          const relative = path.relative(rootPath, resolved).replace(/\\/g, "/");
           deps.push(relative);
         }
       }
@@ -142,12 +143,12 @@ function extractDependencies(content: string, ext: string, fileDir: string, root
       while ((match = includeRegex.exec(content)) !== null) {
         const dep = match[1];
         const resolved = path.resolve(fileDir, dep);
-        const relative = path.relative(rootPath, resolved);
+        // FIX 1 (also for C/C++): normalize to forward slashes
+        const relative = path.relative(rootPath, resolved).replace(/\\/g, "/");
         deps.push(relative);
       }
     } else if (ext === ".go") {
       const importRegex = /"([^"]+)"/g;
-      // Very naive — only local imports (containing /)
       let match;
       while ((match = importRegex.exec(content)) !== null) {
         const dep = match[1];
@@ -192,7 +193,8 @@ function traverseDir(
     if (IGNORED_DIRS.has(entry.name)) continue;
 
     const fullPath = path.join(dirPath, entry.name);
-    const relativePath = path.relative(rootPath, fullPath);
+    // FIX 2: normalize relativePath to forward slashes
+    const relativePath = path.relative(rootPath, fullPath).replace(/\\/g, "/");
 
     if (entry.isDirectory()) {
       nodes.push({
@@ -243,12 +245,12 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
   const nodes: FileNode[] = [];
   traverseDir(rootPath, rootPath, 0, nodes);
 
-  // Build path → id index
+  // FIX 3: normalize paths in pathToId map
   const pathToId = new Map<string, string>();
   for (const node of nodes) {
-    pathToId.set(node.path, node.id);
-    // Also register with common extensions stripped so relative imports resolve
-    const noExt = node.path.replace(/\.[^.]+$/, "");
+    const normalPath = node.path.replace(/\\/g, "/");
+    pathToId.set(normalPath, node.id);
+    const noExt = normalPath.replace(/\.[^.]+$/, "");
     if (!pathToId.has(noExt)) pathToId.set(noExt, node.id);
   }
 
@@ -270,11 +272,13 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
 
     const fileDir = path.dirname(path.join(rootPath, node.path));
     const rawDeps = extractDependencies(content, ext, fileDir, rootPath);
+      if (rawDeps.length > 0) {
+    console.log(`File: ${node.path}, rawDeps:`, rawDeps);
+  }
 
     const resolvedDeps: string[] = [];
     for (const dep of rawDeps) {
       const normalised = dep.replace(/\\/g, "/");
-      // Try exact match, then with common extensions
       const candidates = [
         normalised,
         normalised + ".ts",
@@ -322,6 +326,8 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
       stats.totalDirectories++;
     }
   }
-
+  console.log("Total edges found:", edges.length);
+  console.log("Sample node paths:", nodes.slice(0, 3).map(n => n.path));
+  console.log("PathToId sample:", [...pathToId.entries()].slice(0, 3));
   return { nodes, edges, rootPath, stats };
 }
