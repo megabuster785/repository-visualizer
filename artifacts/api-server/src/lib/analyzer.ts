@@ -113,6 +113,7 @@ function extractDependencies(content: string, ext: string, fileDir: string, root
   const deps: string[] = [];
 
   try {
+    // JavaScript / TypeScript
     if ([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"].includes(ext)) {
       const importRegex = /(?:import|require)\s*(?:[\w\s{},*]+\s+from\s+)?['"]([^'"]+)['"]/g;
       let match;
@@ -120,43 +121,195 @@ function extractDependencies(content: string, ext: string, fileDir: string, root
         const dep = match[1];
         if (dep.startsWith(".")) {
           const resolved = path.resolve(fileDir, dep);
-          // FIX 1: normalize to forward slashes
           const relative = path.relative(rootPath, resolved).replace(/\\/g, "/");
           deps.push(relative);
         }
       }
-    } else if (ext === ".py") {
-      const importRegex = /^(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm;
-      let match;
-      while ((match = importRegex.exec(content)) !== null) {
-        const mod = (match[1] || match[2]).replace(/\./g, "/");
-        const candidates = [mod + ".py", mod + "/__init__.py"];
-        for (const c of candidates) {
-          if (fs.existsSync(path.join(rootPath, c))) {
-            deps.push(c);
+    }
+
+    // Python
+    else if (ext === ".py") {
+      const lines = content.split("\n");
+      for (const line of lines) {
+        const fromMatch = line.match(/^from\s+([\w.]+)\s+import/);
+        if (fromMatch) {
+          const mod = fromMatch[1].replace(/\./g, "/");
+          const candidates = [
+            mod + ".py",
+            mod + "/__init__.py",
+            path.relative(rootPath, path.join(fileDir, mod + ".py")).replace(/\\/g, "/"),
+            path.relative(rootPath, path.join(fileDir, mod, "__init__.py")).replace(/\\/g, "/"),
+          ];
+          for (const c of candidates) {
+            if (fs.existsSync(path.join(rootPath, c))) {
+              deps.push(c);
+              break;
+            }
+          }
+        }
+
+        const importMatch = line.match(/^import\s+([\w.]+)/);
+        if (importMatch) {
+          const mod = importMatch[1].replace(/\./g, "/");
+          const candidates = [
+            mod + ".py",
+            mod + "/__init__.py",
+            path.relative(rootPath, path.join(fileDir, mod + ".py")).replace(/\\/g, "/"),
+            path.relative(rootPath, path.join(fileDir, mod, "__init__.py")).replace(/\\/g, "/"),
+          ];
+          for (const c of candidates) {
+            if (fs.existsSync(path.join(rootPath, c))) {
+              deps.push(c);
+              break;
+            }
           }
         }
       }
-    } else if ([".c", ".cpp", ".cc", ".h", ".hpp"].includes(ext)) {
+    }
+
+    // C / C++
+    else if ([".c", ".cpp", ".cc", ".h", ".hpp"].includes(ext)) {
       const includeRegex = /#include\s+"([^"]+)"/g;
       let match;
       while ((match = includeRegex.exec(content)) !== null) {
         const dep = match[1];
         const resolved = path.resolve(fileDir, dep);
-        // FIX 1 (also for C/C++): normalize to forward slashes
-        const relative = path.relative(rootPath, resolved).replace(/\\/g, "/");
-        deps.push(relative);
-      }
-    } else if (ext === ".go") {
-      const importRegex = /"([^"]+)"/g;
-      let match;
-      while ((match = importRegex.exec(content)) !== null) {
-        const dep = match[1];
-        if (dep.includes("/") && !dep.includes(".")) {
-          // skip stdlib/external for now
+        if (fs.existsSync(resolved)) {
+          const relative = path.relative(rootPath, resolved).replace(/\\/g, "/");
+          deps.push(relative);
         }
       }
     }
+
+    // Go
+    else if (ext === ".go") {
+      const importBlockRegex = /import\s*\(([\s\S]*?)\)/g;
+      const singleImportRegex = /import\s+"([^"]+)"/g;
+      let match;
+
+      while ((match = importBlockRegex.exec(content)) !== null) {
+        const block = match[1];
+        const lineRegex = /"([^"]+)"/g;
+        let lineMatch;
+        while ((lineMatch = lineRegex.exec(block)) !== null) {
+          const dep = lineMatch[1];
+          const parts = dep.split("/");
+          const localPath = parts[parts.length - 1];
+          const candidates = [
+            localPath + ".go",
+            localPath + "/" + localPath + ".go",
+          ];
+          for (const c of candidates) {
+            if (fs.existsSync(path.join(rootPath, c))) {
+              deps.push(c);
+              break;
+            }
+          }
+        }
+      }
+
+      while ((match = singleImportRegex.exec(content)) !== null) {
+        const dep = match[1];
+        const parts = dep.split("/");
+        const localPath = parts[parts.length - 1];
+        const candidates = [
+          localPath + ".go",
+          localPath + "/" + localPath + ".go",
+        ];
+        for (const c of candidates) {
+          if (fs.existsSync(path.join(rootPath, c))) {
+            deps.push(c);
+            break;
+          }
+        }
+      }
+    }
+
+    // Ruby
+    else if (ext === ".rb") {
+      const requireRegex = /require(?:_relative)?\s+['"]([^'"]+)['"]/g;
+      let match;
+      while ((match = requireRegex.exec(content)) !== null) {
+        const dep = match[1];
+        const candidates = [
+          path.relative(rootPath, path.join(fileDir, dep + ".rb")).replace(/\\/g, "/"),
+          path.relative(rootPath, path.join(fileDir, dep)).replace(/\\/g, "/"),
+          dep + ".rb",
+        ];
+        for (const c of candidates) {
+          if (fs.existsSync(path.join(rootPath, c))) {
+            deps.push(c);
+            break;
+          }
+        }
+      }
+    }
+
+    // PHP
+    else if (ext === ".php") {
+      const requireRegex = /(?:require|include)(?:_once)?\s*\(?['"]([^'"]+)['"]\)?/g;
+      let match;
+      while ((match = requireRegex.exec(content)) !== null) {
+        const dep = match[1];
+        const resolved = path.resolve(fileDir, dep);
+        if (fs.existsSync(resolved)) {
+          deps.push(path.relative(rootPath, resolved).replace(/\\/g, "/"));
+        }
+      }
+    }
+
+    // CSS / SCSS / Sass
+    else if ([".css", ".scss", ".sass"].includes(ext)) {
+      const importRegex = /@import\s+['"]([^'"]+)['"]/g;
+      let match;
+      while ((match = importRegex.exec(content)) !== null) {
+        const dep = match[1];
+        const candidates = [
+          path.relative(rootPath, path.join(fileDir, dep)).replace(/\\/g, "/"),
+          path.relative(rootPath, path.join(fileDir, dep + ".css")).replace(/\\/g, "/"),
+          path.relative(rootPath, path.join(fileDir, dep + ".scss")).replace(/\\/g, "/"),
+          path.relative(rootPath, path.join(fileDir, "_" + dep + ".scss")).replace(/\\/g, "/"),
+        ];
+        for (const c of candidates) {
+          if (fs.existsSync(path.join(rootPath, c))) {
+            deps.push(c);
+            break;
+          }
+        }
+      }
+    }
+
+    // Java
+    else if (ext === ".java") {
+      const importRegex = /^import\s+([\w.]+);/gm;
+      let match;
+      while ((match = importRegex.exec(content)) !== null) {
+        const dep = match[1].replace(/\./g, "/") + ".java";
+        if (fs.existsSync(path.join(rootPath, dep))) {
+          deps.push(dep);
+        }
+      }
+    }
+
+    // Rust
+    else if (ext === ".rs") {
+      const modRegex = /^(?:pub\s+)?mod\s+(\w+);/gm;
+      let match;
+      while ((match = modRegex.exec(content)) !== null) {
+        const mod = match[1];
+        const candidates = [
+          path.relative(rootPath, path.join(fileDir, mod + ".rs")).replace(/\\/g, "/"),
+          path.relative(rootPath, path.join(fileDir, mod, "mod.rs")).replace(/\\/g, "/"),
+        ];
+        for (const c of candidates) {
+          if (fs.existsSync(path.join(rootPath, c))) {
+            deps.push(c);
+            break;
+          }
+        }
+      }
+    }
+
   } catch {
     // ignore parse errors
   }
@@ -193,7 +346,6 @@ function traverseDir(
     if (IGNORED_DIRS.has(entry.name)) continue;
 
     const fullPath = path.join(dirPath, entry.name);
-    // FIX 2: normalize relativePath to forward slashes
     const relativePath = path.relative(rootPath, fullPath).replace(/\\/g, "/");
 
     if (entry.isDirectory()) {
@@ -245,7 +397,6 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
   const nodes: FileNode[] = [];
   traverseDir(rootPath, rootPath, 0, nodes);
 
-  // FIX 3: normalize paths in pathToId map
   const pathToId = new Map<string, string>();
   for (const node of nodes) {
     const normalPath = node.path.replace(/\\/g, "/");
@@ -254,7 +405,6 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
     if (!pathToId.has(noExt)) pathToId.set(noExt, node.id);
   }
 
-  // Second pass: resolve dependencies
   const edges: FileEdge[] = [];
   const edgeIds = new Set<string>();
 
@@ -272,9 +422,6 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
 
     const fileDir = path.dirname(path.join(rootPath, node.path));
     const rawDeps = extractDependencies(content, ext, fileDir, rootPath);
-      if (rawDeps.length > 0) {
-    console.log(`File: ${node.path}, rawDeps:`, rawDeps);
-  }
 
     const resolvedDeps: string[] = [];
     for (const dep of rawDeps) {
@@ -286,6 +433,11 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
         normalised + ".js",
         normalised + ".jsx",
         normalised + ".py",
+        normalised + ".rb",
+        normalised + ".php",
+        normalised + ".go",
+        normalised + ".rs",
+        normalised + ".java",
         normalised + "/index.ts",
         normalised + "/index.tsx",
         normalised + "/index.js",
@@ -307,7 +459,6 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
     node.dependencies = resolvedDeps;
   }
 
-  // Stats
   const stats: RepoStats = {
     totalFiles: 0,
     totalLines: 0,
@@ -326,8 +477,6 @@ export function analyzeRepository(repoPath: string): AnalysisResult {
       stats.totalDirectories++;
     }
   }
-  console.log("Total edges found:", edges.length);
-  console.log("Sample node paths:", nodes.slice(0, 3).map(n => n.path));
-  console.log("PathToId sample:", [...pathToId.entries()].slice(0, 3));
+
   return { nodes, edges, rootPath, stats };
 }
