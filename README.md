@@ -168,6 +168,15 @@ Then open `http://localhost:3003` in your browser.
 - Graph export — save the visualization as an image
 - Multi-repo support — switch between repositories without restarting
 - AI response caching with content hashing — zero redundant API calls
+<img width="1280" height="625" alt="image" src="https://github.com/user-attachments/assets/103a71cd-d0a0-49a2-9f5a-ce0dbc8b616a" />
+<img width="1280" height="625" alt="image" src="https://github.com/user-attachments/assets/f079b0b4-f0ee-4053-9c18-47d751eefa68" />
+
+
+
+
+
+
+
 
 ## API Endpoints
 
