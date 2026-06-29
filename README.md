@@ -170,6 +170,10 @@ Then open `http://localhost:3003` in your browser.
 - AI response caching with content hashing — zero redundant API calls
 <img width="1280" height="625" alt="image" src="https://github.com/user-attachments/assets/103a71cd-d0a0-49a2-9f5a-ce0dbc8b616a" />
 <img width="1280" height="625" alt="image" src="https://github.com/user-attachments/assets/f079b0b4-f0ee-4053-9c18-47d751eefa68" />
+<img width="1279" height="607" alt="image" src="https://github.com/user-attachments/assets/63853272-e2b2-408c-bce3-fc3a52e09404" />
+<img width="1271" height="570" alt="image" src="https://github.com/user-attachments/assets/7cf4b2da-41e6-4ffc-97fd-6daa5ae45db4" />
+
+
 
 
 
