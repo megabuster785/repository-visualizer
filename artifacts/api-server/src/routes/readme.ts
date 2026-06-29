@@ -61,7 +61,7 @@ Return only the markdown content, nothing else.`;
       config: { maxOutputTokens: 8192 },
     });
 
-    const readme = response.text?.trim() ?? "Could not generate README.";
+    const readme = response.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "Could not generate README.";
     res.json({ readme });
   } catch (err) {
     req.log.error({ err }, "Gemini API error");
