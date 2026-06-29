@@ -189,4 +189,4 @@ Then open `http://localhost:3003` in your browser.
 | POST | /api/v1/analyze | Scan a repository and return nodes and edges |
 | POST | /api/v1/explain | Get AI explanation for a specific file |
 | POST | /api/v1/readme | Generate a README for the scanned repository |
-| GET | /api/v1/health | Health check | give more dteailed readme file
+| GET | /api/v1/health | Health check | 
